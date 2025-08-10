@@ -1,0 +1,130 @@
+// ACM集训队训练比赛和题解集合网站数据库模型
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// 比赛模型
+model Contest {
+  id          String   @id @default(cuid())
+  title       String   // 比赛标题
+  description String?  // 比赛描述
+  startTime   DateTime // 比赛开始时间
+  endTime     DateTime // 比赛结束时间
+  status      ContestStatus @default(UPCOMING) // 比赛状态
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // 关联关系
+  problems    ContestProblem[]
+  solutions   Solution[]
+  
+  @@map("contests")
+}
+
+// 题目模型
+model Problem {
+  id          String   @id @default(cuid())
+  title       String   // 题目标题
+  description String   // 题目描述
+  difficulty  Difficulty @default(MEDIUM) // 难度等级
+  timeLimit   Int      @default(1000) // 时间限制(ms)
+  memoryLimit Int     @default(256)   // 内存限制(MB)
+  inputDesc   String?  // 输入说明
+  outputDesc  String?  // 输出说明
+  sampleInput String?  // 示例输入
+  sampleOutput String? // 示例输出
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // 关联关系
+  contests    ContestProblem[]
+  solutions   Solution[]
+  tags        ProblemTag[]
+  
+  @@map("problems")
+}
+
+// 题解模型
+model Solution {
+  id          String   @id @default(cuid())
+  title       String   // 题解标题
+  content     String   // 题解内容
+  language    String?  // 代码语言
+  code        String?  // 代码示例
+  approach    String?  // 解题思路
+  complexity  String?  // 复杂度分析
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // 关联关系
+  problemId   String
+  problem     Problem  @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  contestId   String?
+  contest     Contest? @relation(fields: [contestId], references: [id], onDelete: SetNull)
+  
+  @@map("solutions")
+}
+
+// 标签模型
+model Tag {
+  id          String   @id @default(cuid())
+  name        String   @unique // 标签名称
+  description String?  // 标签描述
+  color       String?  // 标签颜色
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // 关联关系
+  problems    ProblemTag[]
+  
+  @@map("tags")
+}
+
+// 比赛题目关联表（多对多关系）
+model ContestProblem {
+  id          String   @id @default(cuid())
+  contestId   String
+  problemId   String
+  problemIndex String  // 比赛中的题目编号(A, B, C, ...)
+  points      Int      @default(100) // 题目分值
+  
+  // 关联关系
+  contest     Contest  @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  problem     Problem  @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  
+  @@unique([contestId, problemId])
+  @@map("contest_problems")
+}
+
+// 题目标签关联表（多对多关系）
+model ProblemTag {
+  id          String   @id @default(cuid())
+  problemId   String
+  tagId       String
+  
+  // 关联关系
+  problem     Problem  @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  tag         Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  
+  @@unique([problemId, tagId])
+  @@map("problem_tags")
+}
+
+// 枚举类型定义
+enum ContestStatus {
+  UPCOMING   // 即将开始
+  ONGOING    // 进行中
+  FINISHED   // 已结束
+}
+
+enum Difficulty {
+  EASY       // 简单
+  MEDIUM     // 中等
+  HARD       // 困难
+}
